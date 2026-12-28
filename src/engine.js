@@ -143,7 +143,7 @@ export class GameEngine {
       return;
     }
 
-    this.player.update(dt, this.input, this.bullets);
+    this.player.update(dt, this.input, this.bullets, this.arena.platforms);
     this.boss.update(dt);
     this.patterns.update(dt, this.boss, this.player, this.bullets);
 

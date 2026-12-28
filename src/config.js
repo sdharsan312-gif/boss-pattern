@@ -25,12 +25,18 @@ export const COLORS = {
 export const PLAYER_CONFIG = {
   maxHp: 5,
   speed: 310,
-  focusSpeed: 150,
-  radius: 12,
-  hitboxRadius: 5,
-  fireInterval: 0.11,
+  focusSpeed: 175,
+  gravity: 1380,
+  jumpVelocity: -575,
+  maxFallSpeed: 760,
+  width: 28,
+  height: 44,
+  radius: 16,
+  hitboxRadius: 10,
+  fireInterval: 0.24,
+  attackDuration: 0.2,
   bulletSpeed: 640,
-  bulletDamage: 12,
+  bulletDamage: 24,
   invulnDuration: 1.4,
 };
 

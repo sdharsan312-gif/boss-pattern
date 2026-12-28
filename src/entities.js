@@ -90,63 +90,137 @@ export class Player {
   }
 
   reset() {
+    this.width = PLAYER_CONFIG.width;
+    this.height = PLAYER_CONFIG.height;
     this.x = GAME_WIDTH / 2;
-    this.y = GAME_HEIGHT - 90;
+    this.y = ARENA_BOUNDS.floorY - this.height / 2;
+    this.vx = 0;
+    this.vy = 0;
+    this.facing = 1;
+    this.grounded = true;
     this.hp = PLAYER_CONFIG.maxHp;
     this.maxHp = PLAYER_CONFIG.maxHp;
     this.radius = PLAYER_CONFIG.radius;
     this.hitboxRadius = PLAYER_CONFIG.hitboxRadius;
     this.fireCooldown = 0;
+    this.attackTimer = 0;
     this.invulnTimer = 0;
     this.focused = false;
+    this.animState = 'idle'; // idle | run | jump | attack
+    this.animTime = 0;
   }
 
-  update(dt, input, bullets) {
-    const move = input.getMoveVector();
+  update(dt, input, bullets, platforms = []) {
+    this.animTime += dt;
+    const axis = input.getHorizontalAxis();
     this.focused = input.isFocused();
-    const speed = this.focused ? PLAYER_CONFIG.focusSpeed : PLAYER_CONFIG.speed;
+    const targetSpeed = (this.focused ? PLAYER_CONFIG.focusSpeed : PLAYER_CONFIG.speed) * axis;
 
-    this.x += move.x * speed * dt;
-    this.y += move.y * speed * dt;
+    // Smooth horizontal acceleration & ground/air friction
+    const accel = this.grounded ? 2600 : 1700;
+    if (axis !== 0) {
+      this.facing = axis;
+      if (this.vx < targetSpeed) this.vx = Math.min(targetSpeed, this.vx + accel * dt);
+      else if (this.vx > targetSpeed) this.vx = Math.max(targetSpeed, this.vx - accel * dt);
+    } else {
+      const friction = this.grounded ? 2400 : 600;
+      if (this.vx > 0) this.vx = Math.max(0, this.vx - friction * dt);
+      else if (this.vx < 0) this.vx = Math.min(0, this.vx + friction * dt);
+    }
 
-    const pad = 16;
-    this.x = Math.max(ARENA_BOUNDS.left + pad, Math.min(ARENA_BOUNDS.right - pad, this.x));
-    this.y = Math.max(ARENA_BOUNDS.top + pad, Math.min(ARENA_BOUNDS.floorY - pad, this.y));
+    // Jump
+    if (input.isJumping() && this.grounded) {
+      this.vy = PLAYER_CONFIG.jumpVelocity;
+      this.grounded = false;
+    }
+
+    // Gravity
+    this.vy = Math.min(PLAYER_CONFIG.maxFallSpeed, this.vy + PLAYER_CONFIG.gravity * dt);
+
+    const prevBottom = this.y + this.height / 2;
+
+    // Integrate position
+    this.x += this.vx * dt;
+    this.y += this.vy * dt;
+
+    // Horizontal arena boundaries
+    const halfW = this.width / 2;
+    if (this.x - halfW < ARENA_BOUNDS.left) {
+      this.x = ARENA_BOUNDS.left + halfW;
+      this.vx = 0;
+    } else if (this.x + halfW > ARENA_BOUNDS.right) {
+      this.x = ARENA_BOUNDS.right - halfW;
+      this.vx = 0;
+    }
+
+    // Ground & one-way platform detection
+    const halfH = this.height / 2;
+    const newBottom = this.y + halfH;
+    this.grounded = false;
+
+    if (this.vy >= 0) {
+      for (const p of platforms) {
+        const withinX = this.x + halfW * 0.65 > p.x && this.x - halfW * 0.65 < p.x + p.w;
+        if (withinX && prevBottom <= p.y + 8 && newBottom >= p.y) {
+          this.y = p.y - halfH;
+          this.vy = 0;
+          this.grounded = true;
+          break;
+        }
+      }
+    }
+
+    if (this.y + halfH >= ARENA_BOUNDS.floorY) {
+      this.y = ARENA_BOUNDS.floorY - halfH;
+      this.vy = 0;
+      this.grounded = true;
+    }
+
+    // Top arena boundary
+    if (this.y - halfH < ARENA_BOUNDS.top) {
+      this.y = ARENA_BOUNDS.top + halfH;
+      if (this.vy < 0) this.vy = 0;
+    }
 
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     }
 
     if (this.fireCooldown > 0) {
-      this.fireCooldown -= dt;
+      this.fireCooldown = Math.max(0, this.fireCooldown - dt);
     }
 
-    if (input.isFiring() && this.fireCooldown <= 0) {
+    if (this.attackTimer > 0) {
+      this.attackTimer = Math.max(0, this.attackTimer - dt);
+    }
+
+    // Attack (J key / click) fires an upward/diagonal arcane slash bolt toward the boss area
+    if (input.isAttacking() && this.fireCooldown <= 0) {
       this.fireCooldown = PLAYER_CONFIG.fireInterval;
-      const speedY = -PLAYER_CONFIG.bulletSpeed;
-      const offset = this.focused ? 7 : 12;
+      this.attackTimer = PLAYER_CONFIG.attackDuration;
       bullets.push(
         new Bullet(
-          this.x - offset,
-          this.y - 14,
-          0,
-          speedY,
-          4,
-          COLORS.playerBullet,
-          true,
-          PLAYER_CONFIG.bulletDamage
-        ),
-        new Bullet(
-          this.x + offset,
-          this.y - 14,
-          0,
-          speedY,
-          4,
+          this.x + this.facing * 12,
+          this.y - 16,
+          this.facing * 40,
+          -PLAYER_CONFIG.bulletSpeed,
+          6,
           COLORS.playerBullet,
           true,
           PLAYER_CONFIG.bulletDamage
         )
       );
+    }
+
+    // Determine animation state
+    if (this.attackTimer > 0) {
+      this.animState = 'attack';
+    } else if (!this.grounded) {
+      this.animState = 'jump';
+    } else if (Math.abs(this.vx) > 20) {
+      this.animState = 'run';
+    } else {
+      this.animState = 'idle';
     }
   }
 
@@ -162,34 +236,109 @@ export class Player {
       return;
     }
 
-    ctx.save();
-    ctx.translate(this.x, this.y);
+    const t = this.animTime;
+    const isRun = this.animState === 'run';
+    const isJump = this.animState === 'jump';
+    const isAttack = this.animState === 'attack';
 
-    // Ship triangle
-    ctx.fillStyle = COLORS.player;
-    ctx.shadowColor = COLORS.player;
-    ctx.shadowBlur = 14;
+    const bob = isRun
+      ? Math.abs(Math.sin(t * 14)) * -3
+      : isJump
+        ? -2
+        : Math.sin(t * 3.5) * 1.5;
+
+    const legSwing = isRun ? Math.sin(t * 14) * 7 : isJump ? 5 : 0;
+    const cloakSway = isRun ? -10 - Math.sin(t * 12) * 4 : -4 - Math.sin(t * 2.8) * 2;
+    const attackProg = isAttack ? 1 - this.attackTimer / PLAYER_CONFIG.attackDuration : 0;
+
+    ctx.save();
+    ctx.translate(this.x, this.y + bob);
+
+    // Ground contact shadow when grounded
+    if (this.grounded) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(0, this.height / 2 - bob + 1, 14, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.scale(this.facing, 1);
+
+    // Flowing cloak
+    ctx.fillStyle = '#1f5e6e';
     ctx.beginPath();
-    ctx.moveTo(0, -16);
-    ctx.lineTo(13, 13);
-    ctx.lineTo(0, 7);
-    ctx.lineTo(-13, 13);
+    ctx.moveTo(-4, -8);
+    ctx.quadraticCurveTo(cloakSway - 6, 4, cloakSway - 2, 16);
+    ctx.lineTo(2, 10);
     ctx.closePath();
     ctx.fill();
 
-    // Inner hitbox indicator (clearer when focused)
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = this.focused ? COLORS.playerCore : 'rgba(255,255,255,0.65)';
+    // Legs
+    ctx.strokeStyle = '#1d2738';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(0, 0, this.focused ? this.hitboxRadius : 3, 0, Math.PI * 2);
+    ctx.moveTo(-3, 8);
+    ctx.lineTo(-3 - legSwing, 19);
+    ctx.moveTo(3, 8);
+    ctx.lineTo(3 + legSwing, 19);
+    ctx.stroke();
+
+    // Torso armor
+    ctx.fillStyle = COLORS.player;
+    ctx.shadowColor = COLORS.player;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.roundRect(-8, -8, 16, 18, 4);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // Chest emblem
+    ctx.fillStyle = '#0c262b';
+    ctx.fillRect(-3, -4, 6, 7);
+
+    // Head / Helmet
+    ctx.fillStyle = '#d8f6ff';
+    ctx.beginPath();
+    ctx.arc(0, -14, 8, 0, Math.PI * 2);
     ctx.fill();
 
-    if (this.focused) {
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.5;
+    // Visor glow
+    ctx.fillStyle = '#0a1424';
+    ctx.fillRect(-1, -16, 8, 4);
+    ctx.fillStyle = COLORS.player;
+    ctx.fillRect(2, -15, 4, 2);
+
+    // Sword & Attack Slash
+    ctx.save();
+    ctx.translate(6, 0);
+    const swordAngle = isAttack
+      ? -1.6 + attackProg * 2.5
+      : isRun
+        ? 0.4 + Math.sin(t * 14) * 0.15
+        : -0.35;
+    ctx.rotate(swordAngle);
+
+    // Blade
+    ctx.fillStyle = '#e8fbff';
+    ctx.fillRect(2, -2, 22, 4);
+    ctx.fillStyle = '#67f8ff';
+    ctx.fillRect(4, -1, 18, 2);
+    // Guard
+    ctx.fillStyle = '#ffd166';
+    ctx.fillRect(0, -5, 4, 10);
+    ctx.restore();
+
+    if (isAttack) {
+      const alpha = Math.max(0, 1 - attackProg);
+      ctx.save();
+      ctx.strokeStyle = `rgba(103, 248, 255, ${alpha.toFixed(2)})`;
+      ctx.lineWidth = 6 * alpha;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.arc(0, 0, this.hitboxRadius + 3, 0, Math.PI * 2);
+      ctx.arc(6, 0, 28, -1.7 + attackProg * 0.6, 0.7);
       ctx.stroke();
+      ctx.restore();
     }
 
     ctx.restore();
