@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Boss Pattern</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-shell">
+    <header class="hud" aria-label="Game HUD">
+      <div class="hud-group">
+        <div class="hud-label">HP</div>
+        <div id="player-hp" class="hp-pips" aria-label="Player health"></div>
+      </div>
+
+      <div class="boss-bar-wrap">
+        <div class="boss-meta">
+          <span id="boss-name">SENTINEL-01</span>
+          <span id="boss-phase">PHASE 1</span>
+        </div>
+        <div class="bar-track">
+          <div id="boss-hp-fill" class="bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-group right">
+        <div class="hud-label">SCORE</div>
+        <div id="score" class="hud-value">0</div>
+      </div>
+    </header>
+
+    <main class="canvas-stage">
+      <canvas id="game-canvas" width="800" height="600"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h1 id="overlay-title">BOSS PATTERN</h1>
+          <p id="overlay-subtitle">Dodge the bullet patterns and break the core.</p>
+          <div id="overlay-stats" class="overlay-stats hidden"></div>
+          <div class="controls-hint">
+            <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+            <span><kbd>Space</kbd> / <kbd>Click</kbd> Fire</span>
+            <span><kbd>Shift</kbd> Focus</span>
+            <span><kbd>P</kbd> Pause</span>
+          </div>
+          <button id="start-btn" class="btn-primary" type="button">START GAME</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
