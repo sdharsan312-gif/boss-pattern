@@ -1,4 +1,4 @@
-import { BOSS_CONFIG, COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER_CONFIG } from './config.js';
+import { ARENA_BOUNDS, BOSS_CONFIG, COLORS, GAME_HEIGHT, GAME_WIDTH, PLAYER_CONFIG } from './config.js';
 
 export class Bullet {
   constructor(x, y, vx, vy, radius, color, fromPlayer = false, damage = 1) {
@@ -109,9 +109,9 @@ export class Player {
     this.x += move.x * speed * dt;
     this.y += move.y * speed * dt;
 
-    const pad = 20;
-    this.x = Math.max(pad, Math.min(GAME_WIDTH - pad, this.x));
-    this.y = Math.max(pad, Math.min(GAME_HEIGHT - pad, this.y));
+    const pad = 16;
+    this.x = Math.max(ARENA_BOUNDS.left + pad, Math.min(ARENA_BOUNDS.right - pad, this.x));
+    this.y = Math.max(ARENA_BOUNDS.top + pad, Math.min(ARENA_BOUNDS.floorY - pad, this.y));
 
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);

@@ -1,3 +1,4 @@
+import { Arena } from './arena.js';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH } from './config.js';
 import { Boss, circlesCollide, Particle, Player } from './entities.js';
 import { InputHandler } from './input.js';
@@ -17,13 +18,13 @@ export class GameEngine {
       }
     };
 
+    this.arena = new Arena();
     this.player = new Player();
     this.boss = new Boss();
     this.patterns = new PatternController();
 
     this.bullets = [];
     this.particles = [];
-    this.stars = this._createStars(55);
 
     this.state = 'menu'; // menu | playing | paused | gameover | victory
     this.score = 0;
@@ -128,14 +129,7 @@ export class GameEngine {
   }
 
   update(dt) {
-    // Always drift background stars softly
-    for (const star of this.stars) {
-      star.y += star.speed * dt * (this.state === 'playing' ? 1 : 0.35);
-      if (star.y > GAME_HEIGHT) {
-        star.y = -4;
-        star.x = Math.random() * GAME_WIDTH;
-      }
-    }
+    this.arena.update(dt, this.state === 'playing');
 
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
@@ -212,30 +206,9 @@ export class GameEngine {
       ctx.translate(sx, sy);
     }
 
-    // Background
-    ctx.fillStyle = COLORS.bg;
-    ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-
-    // Subtle tactical grid
-    ctx.strokeStyle = COLORS.grid;
-    ctx.lineWidth = 1;
-    const step = 40;
-    ctx.beginPath();
-    for (let x = step; x < GAME_WIDTH; x += step) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, GAME_HEIGHT);
-    }
-    for (let y = step; y < GAME_HEIGHT; y += step) {
-      ctx.moveTo(0, y);
-      ctx.lineTo(GAME_WIDTH, y);
-    }
-    ctx.stroke();
-
-    // Stars
-    for (const star of this.stars) {
-      ctx.fillStyle = `rgba(210, 228, 255, ${star.alpha})`;
-      ctx.fillRect(star.x, star.y, star.size, star.size);
-    }
+    // Arena scenery, ground & platforms
+    this.arena.drawBackground(ctx);
+    this.arena.drawGroundAndPlatforms(ctx);
 
     // Entities
     for (const p of this.particles) p.draw(ctx);
@@ -247,6 +220,9 @@ export class GameEngine {
     if (this.player.hp > 0) {
       this.player.draw(ctx);
     }
+
+    // Arena boundaries, braziers, motes & lighting vignette
+    this.arena.drawBoundariesAndLighting(ctx);
 
     ctx.restore();
   }

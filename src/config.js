@@ -1,6 +1,13 @@
 export const GAME_WIDTH = 800;
 export const GAME_HEIGHT = 600;
 
+export const ARENA_BOUNDS = {
+  left: 34,
+  right: GAME_WIDTH - 34,
+  top: 18,
+  floorY: GAME_HEIGHT - 56,
+};
+
 export const COLORS = {
   bg: '#05070e',
   grid: 'rgba(84, 128, 255, 0.08)',

@@ -31,7 +31,7 @@ body {
 }
 
 .game-shell {
-  width: min(100vw - 24px, 840px);
+  width: min(100vw - 24px, calc((100vh - 96px) * 4 / 3), 1024px);
   display: flex;
   flex-direction: column;
   gap: 10px;
